@@ -203,7 +203,13 @@ class TunnelManager(private val configStore: ConfigStore) : BaseObservable() {
         var newState = tunnel.state
         var throwable: Throwable? = null
         try {
-            if (state == Tunnel.State.UP) {
+            val targetState = if (state == Tunnel.State.TOGGLE) {
+                val currentState = withContext(Dispatchers.IO) { getBackend().getState(tunnel) }
+                if (currentState == Tunnel.State.UP) Tunnel.State.DOWN else Tunnel.State.UP
+            } else {
+                state
+            }
+            if (targetState == Tunnel.State.UP) {
                 val spa = SpaConfig.get(tunnel.name)
                 if (spa.enabled && spa.key.isNotBlank()) {
                     try {
@@ -218,7 +224,7 @@ class TunnelManager(private val configStore: ConfigStore) : BaseObservable() {
                     }
                 }
             }
-            newState = withContext(Dispatchers.IO) { getBackend().setState(tunnel, state, tunnel.getConfigAsync()) }
+            newState = withContext(Dispatchers.IO) { getBackend().setState(tunnel, targetState, tunnel.getConfigAsync()) }
             if (newState == Tunnel.State.UP)
                 lastUsedTunnel = tunnel
         } catch (e: Throwable) {
